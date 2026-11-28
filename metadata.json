@@ -1,0 +1,6 @@
+{
+  "name": "PehleShare",
+  "description": "An educational stock exploration tool for Indian first-time investors and college students to compare NIFTY 500 stocks between Rs 100 and Rs 2,000, inspect true costs including taxes and DP charges, and understand risk levels in plain English.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
