@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Heart } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, BookOpenCheck, Heart } from 'lucide-react';
 import { DataStatusLine } from '../components/DataStatusLine.tsx';
+import { HowToBuyModal } from '../components/HowToBuyModal.tsx';
 import { PriceChart } from '../components/PriceChart.tsx';
 import { RiskBadge } from '../components/RiskBadge.tsx';
 import { TermTooltip } from '../components/TermTooltip.tsx';
@@ -8,6 +9,7 @@ import { TrueCostCalculator } from '../components/TrueCostCalculator.tsx';
 import { RISK_CONFIG, type SizeCategory } from '../config/riskConfig.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import type { MarketDataMetadata, PriceBar, StockSummary } from '../data/provider.ts';
+import { calculateTrueCost, type TrueCostResult } from '../lib/chargesCalculator.ts';
 import { formatCrores, formatINR, formatVolume } from '../lib/formatters.ts';
 import { scoreLiquidity, scoreSize, scoreVolatility } from '../lib/riskEngine.ts';
 
@@ -23,6 +25,12 @@ export function StockDetailPage({ symbol, onBack }: StockDetailPageProps) {
   const [metadata, setMetadata] = useState<MarketDataMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [howToBuyOpen, setHowToBuyOpen] = useState(false);
+  const [calcResult, setCalcResult] = useState<TrueCostResult | null>(null);
+
+  const handleCalcResultChange = useCallback((res: TrueCostResult) => {
+    setCalcResult(res);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -90,6 +98,14 @@ export function StockDetailPage({ symbol, onBack }: StockDetailPageProps) {
   const dayChange = summary.latestClose - summary.prevClose;
   const dayChangePct = summary.prevClose > 0 ? (dayChange / summary.prevClose) * 100 : 0;
 
+  const fallbackCost = calculateTrueCost({
+    sharePrice: summary.latestClose,
+    shares: 1,
+    brokerPreset: 'zero',
+  });
+  const activeCostEstimate =
+    calcResult && calcResult.sharePrice === summary.latestClose ? calcResult : fallbackCost;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -136,18 +152,29 @@ export function StockDetailPage({ symbol, onBack }: StockDetailPageProps) {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => toggleWatchlist(summary.symbol)}
-            className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
-              isSaved
-                ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700'
-                : 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white'
-            }`}
-          >
-            <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
-            <span>{isSaved ? 'Saved in Watchlist' : 'Add to Watchlist'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setHowToBuyOpen(true)}
+              className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 px-4 py-2.5 text-sm font-medium text-slate-900 dark:text-white transition-colors whitespace-nowrap shrink-0"
+            >
+              <BookOpenCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+              <span>How to buy this stock</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => toggleWatchlist(summary.symbol)}
+              className={`min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                isSaved
+                  ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-300 dark:border-teal-700'
+                  : 'bg-teal-700 hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500 text-white'
+              }`}
+            >
+              <Heart className={`w-4 h-4 ${isSaved ? 'fill-current' : ''}`} />
+              <span>{isSaved ? 'Saved in Watchlist' : 'Add to Watchlist'}</span>
+            </button>
+          </div>
         </div>
 
         {/* Key Stats Strip */}
@@ -388,7 +415,30 @@ export function StockDetailPage({ symbol, onBack }: StockDetailPageProps) {
       </div>
 
       {/* Full True Cost Calculator */}
-      <TrueCostCalculator sharePrice={summary.latestClose} stockSymbol={summary.symbol} />
+      <TrueCostCalculator
+        sharePrice={summary.latestClose}
+        stockSymbol={summary.symbol}
+        onResultChange={handleCalcResultChange}
+      />
+
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={() => setHowToBuyOpen(true)}
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 px-5 py-2.5 text-sm font-medium text-slate-900 dark:text-white transition-colors"
+        >
+          <BookOpenCheck className="w-4 h-4 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+          <span>How to buy this stock</span>
+        </button>
+      </div>
+
+      <HowToBuyModal
+        open={howToBuyOpen}
+        onClose={() => setHowToBuyOpen(false)}
+        stockName={summary.name}
+        stockSymbol={summary.symbol}
+        costEstimate={activeCostEstimate}
+      />
     </div>
   );
 }

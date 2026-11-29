@@ -1,16 +1,25 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, ChevronDown, ChevronUp } from 'lucide-react';
 import { CHARGES_CONFIG, type BrokerPresetId } from '../config/chargesConfig.ts';
-import { calculateTrueCost, type CalculatorInputMode } from '../lib/chargesCalculator.ts';
+import {
+  calculateTrueCost,
+  type CalculatorInputMode,
+  type TrueCostResult,
+} from '../lib/chargesCalculator.ts';
 import { formatINR } from '../lib/formatters.ts';
 import { TermTooltip } from './TermTooltip.tsx';
 
 interface TrueCostCalculatorProps {
   sharePrice: number;
   stockSymbol: string;
+  onResultChange?: (result: TrueCostResult) => void;
 }
 
-export function TrueCostCalculator({ sharePrice, stockSymbol }: TrueCostCalculatorProps) {
+export function TrueCostCalculator({
+  sharePrice,
+  stockSymbol,
+  onResultChange,
+}: TrueCostCalculatorProps) {
   const [inputMode, setInputMode] = useState<CalculatorInputMode>('shares');
   const [sharesInput, setSharesInput] = useState<number>(1);
   const [budgetInput, setBudgetInput] = useState<number>(2000);
@@ -30,6 +39,10 @@ export function TrueCostCalculator({ sharePrice, stockSymbol }: TrueCostCalculat
       }),
     [sharePrice, sharesInput, budgetInput, inputMode, brokerPreset, customBrokerage],
   );
+
+  useEffect(() => {
+    onResultChange?.(result);
+  }, [result, onResultChange]);
 
   const workedSingleShare = useMemo(
     () => calculateTrueCost({ sharePrice: 400, shares: 1, inputMode: 'shares', brokerPreset: 'zero' }),
